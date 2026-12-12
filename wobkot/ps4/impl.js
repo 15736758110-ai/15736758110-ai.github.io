@@ -64,7 +64,7 @@ function get_syscall(id) {
 
 async function exploit() {
   if (version.major < 14 || (version.major === 14 && version.minor <= 2)) {
-    await load_script('wobkot/ps4/afterglow.js');
+    await load_script(CDN.afterglow);
   } else {
     throw new Error(`${version} exploit is not supported !!`);
   }
@@ -183,9 +183,11 @@ async function fetch_slice(url, start, end) {
 }
 
 async function load_file_parallel(url, parts) {
-  const head = await fetch(url, { method: 'HEAD' });
-  if (!head.ok) throw new Error('HEAD 失败: ' + head.status);
-  const total = parseInt(head.headers.get('content-length'), 10);
+  var total = 0;
+  try {
+    const head = await fetch(url, { method: 'HEAD' });
+    if (head.ok) total = parseInt(head.headers.get('content-length'), 10);
+  } catch (e) { total = 0; }
   if (!total || isNaN(total)) return load_file(url);
 
   var supportsRange = false;
@@ -225,7 +227,15 @@ async function load_file_parallel(url, parts) {
 }
 
 async function load_bin() {
-  const bin_u8 = await load_file_parallel('nexhen.bin', 6);
+  var bin_u8;
+  try {
+    bin_msg('正在下载 nexHEN...');
+    bin_u8 = await load_file(CDN.bin);
+  } catch (e) {
+    logger.debug('CDN 下载失败，回退本地: ' + ((e && e.message) || e));
+    bin_msg('正在下载 nexHEN...');
+    bin_u8 = await load_file('nexhen.bin');
+  }
 
   const size = bin_u8.length.alignUp(PAGE_SIZE);
   const prot = PROT_READ | PROT_WRITE | PROT_EXEC;
