@@ -19,7 +19,7 @@ function say(t) {
 }
 
 function onScriptError() {
-  say("资源加载失败 —— 请到浏览器设置里清空网站数据后重新打开");
+  say("资源加载失败 —— 检查网络后刷新本页");
 }
 
 if (!isPS4) {
@@ -30,8 +30,6 @@ if (!isPS4) {
   document.addEventListener("DOMContentLoaded", function () {
     say('不支持的固件版本：<span style="color:#f00">' + fwVersion + '</span>（支持 9.00 - 14.02）');
   });
-} else if (window.applicationCache && window.applicationCache.status == 0) {
-  window.location.replace("cache.html");
 } else {
   var script = document.createElement('script');
   script.src = "wobkot/main.js";
@@ -42,7 +40,7 @@ if (!isPS4) {
 <h1>nexHEN 网页引导</h1>
 <hr>
 <br>
-<h1 id="msgs" style="font-size:30px;margin-top:77px;margin-bottom:455px;">正在加载 nexHEN ... 请稍候</h1>
+<h1 id="msgs" style="font-size:30px;margin-top:77px;margin-bottom:455px;">正在启动... 首次需要下载约 1.7MB，请勿关闭页面</h1>
 <p style="font-size:20px;">支持固件 9.00 - 14.02（含 13.50 / 13.52）</p>
 </body>
 </html>

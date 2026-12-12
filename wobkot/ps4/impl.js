@@ -154,8 +154,78 @@ async function post_jailbreak() {
   await load_bin();
 }
 
+
+function bin_msg(t) {
+  var m = document.getElementById('msgs') || document.getElementById('msg');
+  if (m) m.innerHTML = t;
+}
+
+var BIN_DONE = 0;
+var BIN_TOTAL = 0;
+
+async function fetch_slice(url, start, end) {
+  for (var attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url, { headers: { 'Range': 'bytes=' + start + '-' + end } });
+      if (res.status === 206) {
+        const ab = await res.arrayBuffer();
+        if (ab.byteLength === (end - start + 1)) {
+          BIN_DONE++;
+          bin_msg('正在下载 nexHEN：' + Math.round(BIN_DONE / BIN_TOTAL * 100) + '%');
+          return new Uint8Array(ab);
+        }
+      } else if (res.status === 200) {
+        throw new Error('NORANGE');
+      }
+    } catch (e) {}
+  }
+  throw new Error('payload 分片下载失败: ' + start + '-' + end);
+}
+
+async function load_file_parallel(url, parts) {
+  const head = await fetch(url, { method: 'HEAD' });
+  if (!head.ok) throw new Error('HEAD 失败: ' + head.status);
+  const total = parseInt(head.headers.get('content-length'), 10);
+  if (!total || isNaN(total)) return load_file(url);
+
+  var supportsRange = false;
+  try {
+    const probe = await fetch(url, { headers: { 'Range': 'bytes=0-0' } });
+    supportsRange = (probe.status === 206);
+    try { await probe.arrayBuffer(); } catch (e) {}
+  } catch (e) { supportsRange = false; }
+  if (!supportsRange) {
+    bin_msg('正在下载 nexHEN...');
+    return load_file(url);
+  }
+
+  parts = parts || 6;
+  const chunk = Math.ceil(total / parts);
+  BIN_DONE = 0;
+  BIN_TOTAL = 0;
+  const jobs = [];
+  for (var i = 0; i < parts; i++) {
+    var s = i * chunk;
+    var e = Math.min(s + chunk - 1, total - 1);
+    if (s > e) break;
+    BIN_TOTAL++;
+    jobs.push(fetch_slice(url, s, e));
+  }
+  bin_msg('正在下载 nexHEN...');
+  const arrs = await Promise.all(jobs);
+  const out = new Uint8Array(total);
+  var off = 0;
+  for (var k = 0; k < arrs.length; k++) {
+    out.set(arrs[k], off);
+    off += arrs[k].length;
+  }
+  if (off !== total) throw new Error('payload 大小不符: ' + off + '/' + total);
+  bin_msg('下载完成，正在执行破解...');
+  return out;
+}
+
 async function load_bin() {
-  const bin_u8 = await load_file('nexhen.bin');
+  const bin_u8 = await load_file_parallel('nexhen.bin', 6);
 
   const size = bin_u8.length.alignUp(PAGE_SIZE);
   const prot = PROT_READ | PROT_WRITE | PROT_EXEC;
