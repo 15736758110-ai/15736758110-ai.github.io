@@ -204,14 +204,14 @@ async function main() {
     });
 
     say('正在加载组件...');
-    await load_script(CDN.misc);
+    await load_script('wobkot/misc.js');
 
     version.init();
 
     say('固件 ' + version.major + '.' + version.minor + '，正在加载漏洞链...');
     switch (version.console) {
       case 4:
-        await load_script(CDN.impl);
+        await load_script('wobkot/ps4/impl.js');
         break;
       case 5:
         await load_script('wobkot/ps5/impl.js');

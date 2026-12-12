@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html manifest="nexhen.appcache">
+<head>
+<meta charset="utf-8">
+<title>nexHEN 离线缓存安装</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>nexHEN 离线缓存安装</h1>
+<hr>
+<h1 id="msgs" style="font-size:28px;margin-top:60px;margin-bottom:40px;">正在准备...</h1>
+<p style="font-size:18px;">把 nexHEN 主程序和全部脚本存进主机本地。<br>装完之后每次打开都直接从本地读取，不再走网络。</p>
+<script>
+var el = document.getElementById('msgs');
+function m(t) { el.textContent = t; }
+
+function onProgress(e) {
+  if (e && e.total) {
+    m('正在写入主机：' + Math.round((e.loaded / e.total) * 100) + '%');
+  }
+}
+
+var ac = window.applicationCache;
+if (!ac) {
+  m('当前浏览器不支持离线缓存');
+} else {
+  ac.addEventListener('progress', onProgress, false);
+  ac.addEventListener('cached', function () {
+    m('缓存完成 ✔ 请关闭浏览器，然后重新打开本页');
+  }, false);
+  ac.addEventListener('updateready', function () {
+    m('缓存已更新 ✔ 请关闭浏览器，然后重新打开本页');
+  }, false);
+  ac.addEventListener('error', function () {
+    m('缓存失败，请检查网络后刷新本页');
+  }, false);
+
+  setTimeout(function () {
+    if (el.textContent === '正在准备...' || el.textContent.indexOf('写入') >= 0) {
+      if (ac.status === ac.IDLE || ac.status === ac.UPDATE_READY) {
+        m('已在本机缓存 ✔ 直接打开 index.html 即可');
+      }
+    }
+  }, 1200);
+}
+</script>
+</body>
+</html>
