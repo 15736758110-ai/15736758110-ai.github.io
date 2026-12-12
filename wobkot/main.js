@@ -1,3 +1,5 @@
+const SHOW_LOG = /[?&]log=1(?:&|$)/.test(location.search);
+
 var CDN = {
   misc: 'https://p6-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/4f2dfd61042247a3b24cd1b002313d83~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=20261212235728A485026CCA408AF0B4A6&rrcfp=935dee89&x-expires=1797696055&x-signature=F8E5p4O%2BGieu4NTM6tQ4SMnGHnQ%3D',
   impl: 'https://p26-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/4a7d70b5284041b79744d59b19bec250~tplv-a9rns2rl98-image.image?lk3s=8e244e95&rcl=20261212235728A485026CCA408AF0B4A6&rrcfp=935dee89&x-expires=1797696056&x-signature=GvVWiK%2FebxENNrhgqbWYyFp8%2F3I%3D',
@@ -7,14 +9,18 @@ var CDN = {
   bin: 'https://p26-flow-sign.byteimg.com/tos-cn-i-ik7evvg4ik/rc/pc/super_tool/9660919123854400a754282695990877.bin?lk3s=8e244e95&rcl=20261212233532A485026CCA408AEEBCA4&rrcfp=cb23d0ed&x-expires=1797695053&x-signature=wFkBg9HYN2UHGjgEh7p2tUqULas%3D',
 };
 
-const SHOW_LOG = /[?&]log=1(?:&|$)/.test(location.search);
+var LOCAL_OF = {};
+LOCAL_OF[CDN.misc] = 'wobkot/misc.js';
+LOCAL_OF[CDN.impl] = 'wobkot/ps4/impl.js';
+LOCAL_OF[CDN.userland] = 'wobkot/userland.js';
+LOCAL_OF[CDN.kernel] = 'wobkot/kernel.js';
+LOCAL_OF[CDN.afterglow] = 'wobkot/ps4/afterglow.js';
 
 const logger = {
   verbose: SHOW_LOG,
 
   init() {
     this.console = document.getElementById('console');
-    // Hide console completely. Enable with ?log=1
     if (!SHOW_LOG) {
       try {
         if (this.console) {
@@ -43,28 +49,37 @@ const logger = {
   },
 };
 
-function hostOk() {
-  var m = document.getElementById("msgs") || document.getElementById("msg");
-  if (m) m.innerHTML = "nexHEN 已加载成功，按 PS 键返回主界面";
+function say(t) {
+  var m = document.getElementById('msgs') || document.getElementById('msg');
+  if (m) m.textContent = t;
 }
-function hostFail() {
-  var m = document.getElementById("msgs") || document.getElementById("msg");
+
+function hostOk() {
+  var m = document.getElementById('msgs') || document.getElementById('msg');
+  if (m) m.textContent = 'nexHEN 已加载成功，按 PS 键返回主界面';
+}
+
+function hostFail(err) {
+  var m = document.getElementById('msgs') || document.getElementById('msg');
   if (m) {
-    m.innerHTML = "加载失败，请重启主机后再试一次";
-    m.style.color = "yellow";
+    var t = '加载失败';
+    if (err) t += '：' + String(err).substring(0, 260);
+    m.textContent = t;
+    m.style.color = 'yellow';
   }
 }
+
 function hostAlready() {
-  var m = document.getElementById("msgs") || document.getElementById("msg");
-  if (m) m.innerHTML = "nexHEN 已经在运行了";
+  var m = document.getElementById('msgs') || document.getElementById('msg');
+  if (m) m.textContent = 'nexHEN 已经在运行了';
 }
 
 window.onerror = function (message, source, line, column, error) {
   var msg = message;
   if (error && error.stack) msg += '\n' + error.stack;
-  else msg += '\n@' + source + ':' + line + ':' + column;
+  else msg += ' @' + source + ':' + line;
   logger.error(msg);
-  hostFail();
+  hostFail(message + ' @' + line);
   return true;
 };
 
@@ -73,63 +88,127 @@ window.onunhandledrejection = function (event) {
   var msg = err && err.message ? err.message : String(err);
   if (err && err.stack) msg += '\n' + err.stack;
   logger.error(msg);
-  hostFail();
+  hostFail(msg);
 };
 
-function load_script(src) {
+function xhr_text(url) {
   return new Promise(function (resolve, reject) {
-    if (/^https?:/i.test(src)) {
-      fetch(src).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.text();
-      }).then(function (txt) {
-        try {
-          (0, eval)(txt);
-          resolve();
-        } catch (err) {
-          reject(err);
-        }
-      }).catch(function (err) {
-        var rel = null;
-        if (src === CDN.misc) rel = 'wobkot/misc.js';
-        else if (src === CDN.impl) rel = 'wobkot/ps4/impl.js';
-        else if (src === CDN.userland) rel = 'wobkot/userland.js';
-        else if (src === CDN.kernel) rel = 'wobkot/kernel.js';
-        else if (src === CDN.afterglow) rel = 'wobkot/ps4/afterglow.js';
-        if (rel) {
-          load_script(rel).then(resolve).catch(reject);
-        } else {
-          reject(err);
-        }
-      });
-      return;
-    }
-    var script = document.createElement('script');
-    script.src = src;
-    script.onload = resolve;
-    script.onerror = function () {
-      reject(new Error('Failed to load script: ' + src));
+    var x = new XMLHttpRequest();
+    x.open('GET', url, true);
+    x.onload = function () {
+      if (x.status >= 200 && x.status < 300) resolve(x.responseText);
+      else reject(new Error('HTTP ' + x.status + ' ' + url.substring(0, 40)));
     };
-    document.head.appendChild(script);
+    x.onerror = function () {
+      reject(new Error('网络错误 ' + url.substring(0, 40)));
+    };
+    x.send();
   });
 }
 
-async function load_file(src) {
-  var res = await fetch(src);
-  if (!res.ok) {
-    throw new Error('HTTP ' + res.status + ': ' + src);
+function xhr_bin(url) {
+  return new Promise(function (resolve, reject) {
+    var x = new XMLHttpRequest();
+    x.open('GET', url, true);
+    x.responseType = 'arraybuffer';
+    x.onload = function () {
+      if (x.status >= 200 && x.status < 300) resolve(new Uint8Array(x.response));
+      else reject(new Error('HTTP ' + x.status));
+    };
+    x.onerror = function () {
+      reject(new Error('网络错误'));
+    };
+    x.send();
+  });
+}
+
+function fetch_text(url) {
+  return new Promise(function (resolve, reject) {
+    if (typeof fetch === 'function') {
+      fetch(url)
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.text();
+        })
+        .then(resolve)
+        .catch(function (e) {
+          xhr_text(url)
+            .then(resolve)
+            .catch(function (e2) {
+              reject(new Error(e.message + ' / ' + e2.message));
+            });
+        });
+      return;
+    }
+    xhr_text(url).then(resolve).catch(reject);
+  });
+}
+
+function load_script(src) {
+  var isRemote = /^https?:/i.test(src);
+  if (!isRemote) {
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = function () {
+        reject(new Error('脚本加载失败 ' + src));
+      };
+      document.head.appendChild(script);
+    });
   }
-  var buf = await res.arrayBuffer();
-  return new Uint8Array(buf);
+  return fetch_text(src)
+    .then(function (txt) {
+      try {
+        (0, eval)(txt);
+      } catch (e) {
+        throw new Error('脚本执行失败：' + ((e && e.message) || e));
+      }
+    })
+    .catch(function (e) {
+      var rel = LOCAL_OF[src];
+      if (!rel) throw e;
+      logger.debug('改用本地：' + rel);
+      return load_script(rel);
+    });
+}
+
+function load_file(src) {
+  return new Promise(function (resolve, reject) {
+    if (typeof fetch === 'function') {
+      fetch(src)
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.arrayBuffer();
+        })
+        .then(function (buf) {
+          resolve(new Uint8Array(buf));
+        })
+        .catch(function (e) {
+          xhr_bin(src)
+            .then(resolve)
+            .catch(function (e2) {
+              reject(new Error(e.message + ' / ' + e2.message));
+            });
+        });
+      return;
+    }
+    xhr_bin(src).then(resolve).catch(reject);
+  });
 }
 
 async function main() {
   try {
-    await new Promise(function (r) { setTimeout(r, 100); });
+    await new Promise(function (r) {
+      setTimeout(r, 100);
+    });
+
+    say('正在加载组件...');
     await load_script(CDN.misc);
 
     version.init();
 
+    say('固件 ' + version.major + '.' + version.minor + '，正在加载漏洞链...');
     switch (version.console) {
       case 4:
         await load_script(CDN.impl);
@@ -138,17 +217,19 @@ async function main() {
         await load_script('wobkot/ps5/impl.js');
         break;
       default:
-        throw new Error('Unsupported console ' + version.console);
+        throw new Error('不支持的机型 ' + version.console);
     }
 
-    await load_script(CDN.userland);
+    say('正在准备用户态...');
+    await load_script('wobkot/userland.js');
     await userland_main();
 
-    await load_script(CDN.kernel);
+    say('正在准备内核态...');
+    await load_script('wobkot/kernel.js');
     await kernel_main();
   } catch (e) {
     logger.error((e && e.message) || String(e));
-    hostFail();
+    hostFail((e && e.message) || String(e));
   }
 }
 
