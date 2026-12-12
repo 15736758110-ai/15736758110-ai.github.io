@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>nexHEN 网页引导</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<script>
+var uaFull = navigator.userAgent;
+var match = uaFull.match(/PlayStation 4[ \/]([\d.]+)/i);
+var isPS4 = match !== null;
+var fwVersion = isPS4 ? match[1] : "Unknown";
+var fwNum = parseFloat(fwVersion);
+
+function say(t) {
+  var e = document.getElementById('msgs');
+  if (e) e.innerHTML = t;
+}
+
+function onScriptError() {
+  say("资源加载失败 —— 请到浏览器设置里清空网站数据后重新打开");
+}
+
+if (!isPS4) {
+  document.addEventListener("DOMContentLoaded", function () {
+    say("本页面仅供 PS4 使用");
+  });
+} else if (fwNum < 9.00 || fwNum > 14.02) {
+  document.addEventListener("DOMContentLoaded", function () {
+    say('不支持的固件版本：<span style="color:#f00">' + fwVersion + '</span>（支持 9.00 - 14.02）');
+  });
+} else if (window.applicationCache && window.applicationCache.status == 0) {
+  window.location.replace("cache.html");
+} else {
+  var script = document.createElement('script');
+  script.src = "wobkot/main.js";
+  script.onerror = onScriptError;
+  document.head.appendChild(script);
+}
+</script>
+<h1>nexHEN 网页引导</h1>
+<hr>
+<br>
+<h1 id="msgs" style="font-size:30px;margin-top:77px;margin-bottom:455px;">正在加载 nexHEN ... 请稍候</h1>
+<p style="font-size:20px;">支持固件 9.00 - 14.02（含 13.50 / 13.52）</p>
+</body>
+</html>

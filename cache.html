@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html manifest="cache.appcache">
+<head>
+<meta charset="utf-8">
+<title>nexHEN 离线缓存安装</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<script>
+function say(t) {
+  var e = document.getElementById('msgs');
+  if (e) e.innerHTML = t;
+}
+
+history.replaceState(null, null, 'index.html');
+var histlength = history.length;
+history.go(-histlength);
+
+function DLProgress(e) {
+  var Percent = Math.round(e.loaded / e.total * 100);
+  say("正在安装离线缓存：" + Percent + "%");
+}
+function DisplayCacheProgress() {
+  say("离线缓存安装完成 ✔");
+  setTimeout(function () { say("现在请关闭浏览器，再重新打开"); }, 1500);
+}
+
+window.applicationCache.addEventListener("progress", DLProgress, false);
+window.applicationCache.oncached = function (e) { DisplayCacheProgress(); };
+window.applicationCache.onupdateready = function (e) { DisplayCacheProgress(); };
+window.applicationCache.onerror = function (e) {
+  say("缓存安装失败 —— 请清空网站数据后再打开");
+};
+</script>
+<h1>nexHEN 离线缓存安装</h1>
+<hr>
+<br>
+<h1 id="msgs" style="font-size:30px;margin-top:77px;margin-bottom:455px;">正在准备缓存...</h1>
+<p style="font-size:20px;">首次使用需要装一次缓存，之后断网也能用</p>
+</body>
+</html>
